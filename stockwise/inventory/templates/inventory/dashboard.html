@@ -1,0 +1,275 @@
+{% extends 'inventory/base.html' %}
+
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block actions %}
+{% if request.user.is_staff %}
+<a href="{% url 'product_add' %}" class="btn btn-teal d-none d-sm-inline-flex"><i class="bi bi-plus-lg"></i> Add product</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<!-- Hero: inventory value and stock health -->
+<section class="hero mb-4">
+    <div class="hero-top">
+        <div>
+            <div class="hero-label">Total inventory value</div>
+            <div class="hero-value">₹{{ total_value|floatformat:2 }}</div>
+            <div class="hero-sub">{{ total_products }} product{{ total_products|pluralize }} across {{ total_categories }} categor{{ total_categories|pluralize:"y,ies" }}</div>
+        </div>
+        <div class="hero-legend">
+            <div><i class="dot ok"></i><strong>{{ healthy_count }}</strong> in stock</div>
+            <div><i class="dot low"></i><strong>{{ low_count }}</strong> low</div>
+            <div><i class="dot out"></i><strong>{{ out_count }}</strong> out</div>
+        </div>
+    </div>
+
+    {% if total_products %}
+    <div class="health-bar" role="img" aria-label="Stock health: {{ healthy_pct }} percent in stock, {{ low_pct }} percent low, {{ out_pct }} percent out">
+        <span class="seg ok" data-width="{{ healthy_pct }}"></span>
+        <span class="seg low" data-width="{{ low_pct }}"></span>
+        <span class="seg out" data-width="{{ out_pct }}"></span>
+    </div>
+    {% else %}
+    <div class="health-bar empty"></div>
+    {% endif %}
+</section>
+
+<!-- Stat cards (click to open the filtered list) -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <a href="{% url 'product_list' %}" class="stat">
+            <div class="stat-icon teal"><i class="bi bi-boxes"></i></div>
+            <div class="stat-num">{{ total_products }}</div>
+            <div class="stat-label">Products</div>
+            <div class="stat-note">{{ healthy_count }} well stocked</div>
+        </a>
+    </div>
+    <div class="col-6 col-xl-3">
+        <a href="{% url 'category_list' %}" class="stat">
+            <div class="stat-icon slate"><i class="bi bi-tags-fill"></i></div>
+            <div class="stat-num">{{ total_categories }}</div>
+            <div class="stat-label">Categories</div>
+            <div class="stat-note">View categories</div>
+        </a>
+    </div>
+    <div class="col-6 col-xl-3">
+        <a href="{% url 'product_list' %}?status=low" class="stat">
+            <div class="stat-icon amber"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            <div class="stat-num">{{ low_count }}</div>
+            <div class="stat-label">Low stock</div>
+            <div class="stat-note">{{ low_limit }} units or fewer</div>
+        </a>
+    </div>
+    <div class="col-6 col-xl-3">
+        <a href="{% url 'product_list' %}?status=out" class="stat">
+            <div class="stat-icon red"><i class="bi bi-x-octagon-fill"></i></div>
+            <div class="stat-num">{{ out_count }}</div>
+            <div class="stat-label">Out of stock</div>
+            <div class="stat-note">Needs restocking now</div>
+        </a>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Needs restocking -->
+    <div class="col-lg-7">
+        <div class="panel h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="panel-title mb-0">Needs restocking</h2>
+                <a href="{% url 'product_list' %}?status=low" class="small fw-semibold link-teal">View low stock</a>
+            </div>
+
+            {% if out_of_stock_products or low_stock_products %}
+            <ul class="alert-list">
+                {% for p in out_of_stock_products %}
+                <li>
+                    <div class="li-main">
+                        <div class="item-name">{{ p.name }}</div>
+                        <div class="item-sub">{{ p.category.name }}</div>
+                    </div>
+                    <span class="pill out">Out of stock</span>
+                    {% if request.user.is_staff %}
+                    <a href="{% url 'product_edit' p.id %}" class="btn btn-sm btn-outline-teal">Update stock</a>
+                    {% endif %}
+                </li>
+                {% endfor %}
+                {% for p in low_stock_products %}
+                <li>
+                    <div class="li-main">
+                        <div class="item-name">{{ p.name }}</div>
+                        <div class="item-sub">{{ p.category.name }}</div>
+                    </div>
+                    <span class="pill low">{{ p.quantity }} left</span>
+                    {% if request.user.is_staff %}
+                    <a href="{% url 'stock_adjust' p.id %}" class="btn btn-sm btn-outline-teal">Update stock</a>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="empty-state">
+                <i class="bi bi-check2-circle"></i>
+                <p>Every product is well stocked.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Category chart -->
+    <div class="col-lg-5">
+        <div class="panel h-100">
+            <h2 class="panel-title">Products by category</h2>
+            {% if chart_labels %}
+                <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+            {% else %}
+                <div class="empty-state">
+                    <i class="bi bi-tags"></i>
+                    <p>No categories yet.</p>
+                    {% if request.user.is_staff %}
+                    <a href="{% url 'category_list' %}" class="btn btn-sm btn-teal">Add a category</a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Top value -->
+    <div class="col-lg-5">
+        <div class="panel h-100">
+            <h2 class="panel-title">Top products by stock value</h2>
+            {% if top_value_products %}
+            <ol class="rank-list">
+                {% for p in top_value_products %}
+                <li>
+                    <div class="rank-row">
+                        <div>
+                            <div class="item-name">{{ p.name }}</div>
+                            <div class="item-sub">{{ p.quantity }} × ₹{{ p.price }}</div>
+                        </div>
+                        <div class="rank-value num">₹{{ p.stock_value|floatformat:0 }}</div>
+                    </div>
+                    <div class="level"><span class="ok" data-width="{{ p.share }}"></span></div>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <div class="empty-state">
+                <i class="bi bi-graph-up"></i>
+                <p>Add products to see which ones hold the most value.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Recently added -->
+    <div class="col-lg-7">
+        <div class="panel h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="panel-title mb-0">Recently added</h2>
+                <a href="{% url 'product_list' %}" class="small fw-semibold link-teal">View all products</a>
+            </div>
+
+            {% if recent_products %}
+            <div class="table-responsive">
+                <table class="table table-clean align-middle mb-0">
+                    <thead>
+                        <tr><th>Product</th><th>Category</th><th class="text-end">Price</th><th class="text-end">Stock</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for p in recent_products %}
+                        <tr>
+                            <td class="fw-semibold">{{ p.name }}</td>
+                            <td><span class="chip">{{ p.category.name }}</span></td>
+                            <td class="text-end num">₹{{ p.price }}</td>
+                            <td class="text-end">
+                                <span class="num fw-semibold me-1">{{ p.quantity }}</span>
+                                {% if p.status == 'out' %}<span class="pill out">Out</span>
+                                {% elif p.status == 'low' %}<span class="pill low">Low</span>
+                                {% else %}<span class="pill ok">OK</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <i class="bi bi-box-seam"></i>
+                <p>No products yet.{% if request.user.is_staff %} Add your first one to start tracking stock.{% endif %}</p>
+                {% if request.user.is_staff %}
+                <a href="{% url 'product_add' %}" class="btn btn-sm btn-teal">Add product</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Recent stock activity -->
+<div class="panel mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="panel-title mb-0">Recent stock activity</h2>
+        <a href="{% url 'stock_history' %}" class="small fw-semibold link-teal">View full history</a>
+    </div>
+
+    {% if recent_moves %}
+    <ul class="alert-list">
+        {% for t in recent_moves %}
+        <li>
+            <div class="li-main">
+                <div class="item-name">{{ t.product.name }}</div>
+                <div class="item-sub">{{ t.created_at|date:"j M, g:i A" }}{% if t.created_by %} by {{ t.created_by.username }}{% endif %}</div>
+            </div>
+            {% if t.transaction_type == 'IN' %}
+            <span class="pill ok">+{{ t.quantity }} in</span>
+            {% else %}
+            <span class="pill outbound">−{{ t.quantity }} out</span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-clock-history"></i>
+        <p>No stock movements yet.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ chart_labels|json_script:"chart-labels" }}
+{{ chart_values|json_script:"chart-values" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+    var canvas = document.getElementById('categoryChart');
+    if (canvas) {
+        var labels = JSON.parse(document.getElementById('chart-labels').textContent);
+        var values = JSON.parse(document.getElementById('chart-values').textContent);
+        new Chart(canvas, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: ['#0F766E', '#F5A524', '#334155', '#14B8A6', '#B45309', '#64748B', '#5EEAD4', '#FCD34D'],
+                    borderWidth: 3,
+                    borderColor: '#ffffff',
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                cutout: '66%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, padding: 16, font: { family: 'Manrope', weight: '600' } } }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+# Virtual environments
+myenv/
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment variables
+.env
+.env.*
+
+# Database files
+*.sqlite3
+*.db
+
+# IDE settings
+.vscode/
+
+# Log files
+*.log
+
+# Django static files
+staticfiles/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
