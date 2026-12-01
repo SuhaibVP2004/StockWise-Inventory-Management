@@ -27,8 +27,7 @@ SECRET_KEY = os.getenv('SECRET_KEY')
 
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
+DEBUG = os.getenv('DEBUG', 'False') == 'True'
 ALLOWED_HOSTS = ['.vercel.app', 'localhost', '127.0.0.1']
 
 
@@ -81,14 +80,21 @@ WSGI_APPLICATION = 'stockwise.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'stockwise_db',
-        'USER': 'root',
+        'NAME': os.getenv('DB_NAME', 'stockwise_db'),
+        'USER': os.getenv('DB_USER'),
         'PASSWORD': os.getenv('DB_PASSWORD'),
-        'HOST': 'localhost',
-        'PORT': '3306',
+        'HOST': os.getenv(
+            'DB_HOST',
+            'gateway01.ap-northeast-1.prod.aws.tidbcloud.com'
+        ),
+        'PORT': os.getenv('DB_PORT', '4000'),
+        'OPTIONS': {
+            'ssl': {
+                'ca': str(BASE_DIR / 'certs' / 'isrgrootx1.pem'),
+            }
+        },
     }
 }
-
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
