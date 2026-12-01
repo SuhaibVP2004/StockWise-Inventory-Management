@@ -35,15 +35,9 @@
         <a href="{% url 'category_list' %}" class="{% if request.resolver_match.url_name == 'category_list' %}active{% endif %}">
             <i class="bi bi-tags-fill"></i> Categories
         </a>
-         <a href="{% url 'stock_history' %}" class="{% if request.resolver_match.url_name == 'stock_history' or request.resolver_match.url_name == 'stock_adjust' %}active{% endif %}">
+        <a href="{% url 'stock_history' %}" class="{% if request.resolver_match.url_name == 'stock_history' or request.resolver_match.url_name == 'stock_adjust' %}active{% endif %}">
             <i class="bi bi-clock-history"></i> Stock history
         </a>
-        {% if request.user.is_staff %}
-        <div class="side-group">System</div>
-        <a href="{% url 'admin:index' %}" target="_blank" rel="noopener">
-            <i class="bi bi-shield-lock-fill"></i> Admin panel
-        </a>
-        {% endif %}
     </nav>
 
     <div class="side-footer">
@@ -77,7 +71,9 @@
             <i class="bi bi-list fs-5"></i>
         </button>
         <div class="topbar-title">{% block heading %}{% endblock %}</div>
-        <div class="topbar-date d-none d-md-flex"><i class="bi bi-calendar3"></i> {% now "l, j F Y" %}</div>
+        <div class="topbar-date d-none d-md-flex">
+            <i class="bi bi-calendar3"></i> {% now "l, j F Y" %}
+        </div>
         <div class="topbar-actions">{% block actions %}{% endblock %}</div>
     </header>
 
